@@ -1,9 +1,5 @@
 $kind: http-request
-name: Watch Video
 method: GET
-url: '{{videos}}/watch/:id'
+url: "{{videos}}/watch/6b1f8d6da59cf145682e2dbc"
 order: 2000
-description: 'Watch a video by ID. Increments view count and adds to watch history.'
-pathVariables:
-  - key: id
-    value: ''
+description: Watch a video by ID. Increments view count and adds to watch history.

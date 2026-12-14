@@ -1,24 +1,30 @@
 $kind: http-request
-name: Upload Video
 method: POST
-url: '{{videos}}/upload-video'
+url: "{{videos}}/upload-video"
 order: 1000
-description: 'Upload a new video with thumbnail. Requires auth.'
+description: Upload a new video with thumbnail. Requires auth.
 body:
   type: formdata
   content:
-    - key: video
-      type: file
-      src: ''
-    - key: thumbnail
-      type: file
-      src: ''
-    - key: title
-      type: text
-      value: ''
-    - key: description
-      type: text
-      value: ''
-    - key: isPublished
-      type: text
-      value: 'true'
+    - type: file
+      key: video
+      src:
+        - /E:/youtube backend/Videos/test_video.mp4
+      disabled: false
+    - type: file
+      key: thumbnail
+      src:
+        - /E:/youtube backend/Images/test_image.png
+      disabled: false
+    - type: text
+      key: title
+      value: myTestVideo
+      disabled: false
+    - type: text
+      key: description
+      value: These is a text video
+      disabled: false
+    - type: text
+      key: isPublished
+      value: "true"
+      disabled: false

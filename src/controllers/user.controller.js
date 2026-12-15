@@ -182,7 +182,12 @@ const refreshAcessToken = asyncHandler(async (req, res) => {
 
 const changeCurrentPassword = asyncHandler(async (req, res) => {
     // step 1
-    const { oldPassword, newPassword } = req.body
+    const { oldPassword, newPassword } = req.body ?? {};
+
+    if(!(oldPassword && newPassword)){
+        throw new ApiError(400, "Both the current password and new password are required");
+    }
+
     const user = await User.findById(req?.user._id);
     if (!user) {
         throw new ApiError(401, "Unauthorize Access");
@@ -193,11 +198,16 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
         throw new ApiError(401, "Old Password does not match")
     }
 
-    // step 3
+    // Step 3
+    if(oldPassword === newPassword){
+        throw new ApiError(400, "The new password must be different from the current password");
+    }
+
+    // step 4
     user.password = newPassword; // set new password
     await user.save({ validateBeforeSave: false })
 
-    // step 4
+    // step 5
     return res
         .status(200)
         .json(new ApiResponse(200, {}, "Password Changed Successfully"))

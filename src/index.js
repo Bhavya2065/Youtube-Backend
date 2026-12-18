@@ -33,10 +33,8 @@ const app = express();
 
 connectDB()
 .then(() => {
-    app.on("error", (error)  => {
-        console.log("Error, ", error)
-        throw error;
-    })
+    // app.listen starts accepting requests on the port after MongoDB connects.
+    // app.on registers a callback for an app event; it does not catch database connection errors.
     app.listen(process.env.PORT || 8000, () => {
         console.log(`Server is running at ${process.env.PORT || 8000}`)
     })

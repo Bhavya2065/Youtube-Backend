@@ -13,6 +13,10 @@ const toggleSubscription = asyncHandler(async (req, res) => {
     channel: channelId,
   });
 
+  if (channelId === userId.toString()) {
+    throw new ApiError(400, "You cannot subscribe your own channel");
+  }
+
   if (subscription) {
     subscriptionStatus = await Subscription.findOneAndDelete({
       subscriber: userId,

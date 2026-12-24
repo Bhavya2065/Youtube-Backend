@@ -1,4 +1,6 @@
+import { isValidObjectId } from "mongoose";
 import { Subscription } from "../models/subscription.model.js";
+import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -8,8 +10,18 @@ const toggleSubscription = asyncHandler(async (req, res) => {
   const userId = req.user?._id;
   let subscriptionStatus;
 
-  if (channelId === userId.toString()) {
+  if(!isValidObjectId(channelId)){
+    throw new ApiError(400, "Invalid Channel Id")
+  }
+
+   if (channelId === userId.toString()) {
     throw new ApiError(400, "You cannot subscribe your own channel");
+  }
+
+  const channelInformation = await User.findById(channelId);
+
+  if(!channelInformation){
+    throw new ApiError(404, "Channel not found");
   }
 
   const subscription = await Subscription.findOne({

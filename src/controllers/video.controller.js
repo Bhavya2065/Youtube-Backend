@@ -45,7 +45,7 @@ const uploadVideo = asyncHandler(async (req, res) => {
     thumbnail: thumbnailCloudinaryResponse?.url,
     duration: videoCloudinaryResponse?.duration,
     views: 0,
-    isPublished: isPublished ? true : false,
+    isPublished: isPublished === "true" ? true : false,
     owner: req.user._id,
   });
 

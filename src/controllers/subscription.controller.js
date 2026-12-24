@@ -1,4 +1,3 @@
-import { populate } from "dotenv";
 import { Subscription } from "../models/subscription.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -46,7 +45,24 @@ const toggleSubscription = asyncHandler(async (req, res) => {
 });
 
 const getUserChannelSubscribers = asyncHandler(async (req, res) => {
-  console.log(req);
+  const userId = req.user?._id;
+
+  const subscription = await Subscription.find({ channel: userId }).populate(
+    "subscriber",
+    "username fullName avatar"
+  );
+
+  const subscribers = subscription.map((item) => item.subscriber);
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        subscribers,
+        "Your channel subscribed Users fetched Successfully"
+      )
+    );
 });
 
 const getSubscribedChannels = asyncHandler(async (req, res) => {
@@ -62,11 +78,7 @@ const getSubscribedChannels = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .json(
-        new ApiResponse(
-            200, 
-            channels, 
-            "Subscribed channels fetched successfully"
-        )
+      new ApiResponse(200, channels, "Subscribed channels fetched successfully")
     );
 });
 

@@ -5,6 +5,6 @@ import { getSubscribedChannels, getUserChannelSubscribers, toggleSubscription } 
 const router = Router();
 router.route("/c/:channelId").post(verifyJWT, toggleSubscription)
 router.route("/subscribed-channels").get(verifyJWT, getSubscribedChannels)
-router.route("/channel-subscribed").get(verifyJWT, getUserChannelSubscribers)
+router.route("/users-subscribed").get(verifyJWT, getUserChannelSubscribers)
 
 export default router;

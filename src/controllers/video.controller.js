@@ -82,6 +82,10 @@ const watchVideo = asyncHandler(async (req, res) => {
   if(!videoInformation) {
     throw new ApiError(404, "Video Not Found")
   }
+
+  if(!videoInformation.isPublished){
+    throw new ApiError(403, "Video is not published yet")
+  }
   
   // Step 5: Remove any previous occurrence of this video from the user's watch history.
   await User.findByIdAndUpdate(req.user?._id, {
@@ -234,6 +238,7 @@ const searchVideo = asyncHandler(async (req, res) => {
     },
     {
       $match: {
+        isPublished: true,
         $or: [
           { title: { $regex: query, $options: "i" } },
           { description: { $regex: query, $options: "i" } },

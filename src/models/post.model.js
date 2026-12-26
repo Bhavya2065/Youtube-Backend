@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-const tweetSchema = new Schema({
+const postSchema = new Schema({
     content: {
         type: String,
         trim: true
@@ -11,4 +11,4 @@ const tweetSchema = new Schema({
     }
 }, { timestamps: true })
 
-export const Tweet = mongoose.model("Tweet", tweetSchema);
+export const Post = mongoose.model("Post", postSchema);

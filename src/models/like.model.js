@@ -13,9 +13,9 @@ const likeSchema = new Schema({
         type: mongoose.Types.ObjectId,
         ref: "User"
     },
-    tweet: {
+    post: {
         type: mongoose.Types.ObjectId,
-        ref: "Tweet"
+        ref: "Post"
     },
 }, { timestamps: true })
 

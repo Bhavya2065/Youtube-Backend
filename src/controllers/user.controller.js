@@ -8,8 +8,10 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 
 const registerUser = asyncHandler(async (req, res) => {
+  // Step 1: Read the user registration fields from the request body.
   const { fullName, email, username, password } = req.body;
 
+  // Step 2: Check that the supplied fields are nonempty and look for an existing username or email.
   if (
     [fullName, email, username, password].some((field) => field.trim() === "")
   ) {
@@ -28,13 +30,16 @@ const registerUser = asyncHandler(async (req, res) => {
     }
   }
 
+  // Step 3: Retrieve the uploaded avatar and optional cover image paths.
   const avatarLocalPath = req.files?.avatar[0]?.path;
   const coverImageLocalPath = req.files?.coverImage?.[0]?.path; // one more optional chaining bcz if the coverImage array not found then it will set undefine so the logic made is undefined[0] which crash the application immediately.
 
+  // Step 4: Require an avatar for registration.
   if (!avatarLocalPath) {
     throw new ApiError(400, "Avatar is must required");
   }
 
+  // Step 5: Upload the supplied images to Cloudinary and check the avatar upload.
   const avatarCloudinaryPath = await uploadOnCloudinary(avatarLocalPath);
   const coverImageCloudinaryPath =
     await uploadOnCloudinary(coverImageLocalPath);
@@ -43,6 +48,7 @@ const registerUser = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Avatar File is required");
   }
 
+  // Step 6: Create the user with the uploaded URLs and lowercase username.
   const newUser = await User.create({
     fullName,
     avatar: avatarCloudinaryPath?.url,
@@ -52,6 +58,7 @@ const registerUser = asyncHandler(async (req, res) => {
     password,
   });
 
+  // Step 7: Fetch the newly created user without the password or refresh token.
   const creaedUser = await User.findById(newUser._id).select(
     "-password -refreshToken"
   );
@@ -60,14 +67,17 @@ const registerUser = asyncHandler(async (req, res) => {
     throw new ApiError(500, "Something went wrong while creating new user");
   }
 
+  // Step 8: Return 201 Created with the registered user.
   return res
     .status(201)
     .json(new ApiResponse(201, creaedUser, "User Registered Successfully ||"));
 });
 
 const loginUser = asyncHandler(async (req, res) => {
+  // Step 1: Read username, email and password from the login request.
   const { username, email, password } = req.body;
 
+  // Step 2: Require at least a username or an email.
   if (!username && !email) {
     throw new ApiError(400, "Username or Email are required");
   }
@@ -77,6 +87,7 @@ const loginUser = asyncHandler(async (req, res) => {
   //     throw new ApiError(400, "username or email is required")
   // }
 
+  // Step 3: Find the account by username or email; reject an unknown account.
   const user = await User.findOne({
     $or: [{ username }, { email }],
   });
@@ -85,6 +96,7 @@ const loginUser = asyncHandler(async (req, res) => {
     throw new ApiError(400, "The User is not Exist in Record");
   }
 
+  // Step 4: Require and verify the password.
   if (!password) {
     throw new ApiError(400, "Password is required");
   } else {
@@ -94,14 +106,17 @@ const loginUser = asyncHandler(async (req, res) => {
     }
   }
 
+  // Step 5: Generate a new access token and refresh token for the user.
   const { accessToken, refreshToken } = await generateAccessAndRefreshToken(
     user._id
   );
 
+  // Step 6: Retrieve the user without password or refresh token fields.
   const currentUser = await User.findById(user._id).select(
     "-password -refreshToken"
   );
 
+  // Step 7: Configure the cookie flags for the tokens.
   // A simple example of the options object used to secure a cookie
   const cookieOptions = {
     httpOnly: true, // Prevents JavaScript access (blocks XSS)
@@ -111,6 +126,7 @@ const loginUser = asyncHandler(async (req, res) => {
     // maxAge: 3600000      // Expires in 1 hour
   };
 
+  // Step 8: Return 200 OK, setting the access and refresh token cookies.
   return res
     .status(200)
     .cookie("accessToken", accessToken, cookieOptions)
@@ -127,6 +143,7 @@ const loginUser = asyncHandler(async (req, res) => {
 const logoutUser = asyncHandler(async (req, res) => {
   // 1. We set refreshToken to undefined to clear its value.
   // 2. { new: true } tells Mongoose to return the updated user document instead of the old one. In old one the refreshToken is exist, So it may be create the issue
+  // Step 1: Update the authenticated user's stored refresh token as part of logout.
   await User.findByIdAndUpdate(
     req.user._id,
     {
@@ -137,11 +154,13 @@ const logoutUser = asyncHandler(async (req, res) => {
     }
   );
 
+  // Step 2: Use the same secure cookie options for clearing the cookies.
   const cookieOptions = {
     httpOnly: true, // Prevents JavaScript access (blocks XSS)
     secure: true, // Requires HTTPS connection
   };
 
+  // Step 3: Clear both token cookies and return the logout response.
   return res
     .status(200)
     .clearCookie("accessToken", cookieOptions)
@@ -150,7 +169,7 @@ const logoutUser = asyncHandler(async (req, res) => {
 });
 
 const refreshAcessToken = asyncHandler(async (req, res) => {
-  // step 1
+  // Step 1: Read the refresh token from the cookie or Authorization header and require it.
   const incomingRefreshToken =
     req.cookies?.refreshToken ||
     req.header?.("Authorization")?.replace("Bearer ", "");
@@ -159,7 +178,7 @@ const refreshAcessToken = asyncHandler(async (req, res) => {
   }
 
   try {
-    // step 2
+    // Step 2: Verify the token signature and find the associated user.
     const decodedToken = jwt.verify(
       incomingRefreshToken,
       process.env.REFRESH_TOKEN_SECRET
@@ -169,12 +188,12 @@ const refreshAcessToken = asyncHandler(async (req, res) => {
       throw new ApiError(401, "Invalid RefreshToken");
     }
 
-    // step 3
+    // Step 3: Compare the incoming refresh token with the stored token.
     if (incomingRefreshToken !== user?.refreshToken) {
       throw new ApiError(401, "Refresh Token was Expired");
     }
 
-    // step 4
+    // Step 4: Generate replacement tokens and configure the cookie flags.
     const { accessToken, refreshToken } = await generateAccessAndRefreshToken(
       user._id
     );
@@ -183,7 +202,7 @@ const refreshAcessToken = asyncHandler(async (req, res) => {
       secure: true,
     };
 
-    // step 5
+    // Step 5: Return the replacement tokens and set both cookies.
     return res
       .status(200)
       .cookie("accessToken", accessToken, cookieOptions)
@@ -204,7 +223,7 @@ const refreshAcessToken = asyncHandler(async (req, res) => {
 });
 
 const changeCurrentPassword = asyncHandler(async (req, res) => {
-  // step 1
+  // Step 1: Read both passwords and find the authenticated account.
   const { oldPassword, newPassword } = req.body ?? {};
 
   if (!(oldPassword && newPassword)) {
@@ -219,12 +238,12 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     throw new ApiError(401, "Unauthorize Access");
   }
 
-  // step 2
+  // Step 2: Verify the submitted current password.
   if (!(await user.isPasswordCorrect(oldPassword))) {
     throw new ApiError(401, "Old Password does not match");
   }
 
-  // Step 3
+  // Step 3: Reject a new password identical to the current password.
   if (oldPassword === newPassword) {
     throw new ApiError(
       400,
@@ -232,30 +251,31 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     );
   }
 
-  // step 4
+  // Step 4: Assign and save the new password.
   user.password = newPassword; // set new password
   await user.save({ validateBeforeSave: false });
 
-  // step 5
+  // Step 5: Return 200 OK after the password change.
   return res
     .status(200)
     .json(new ApiResponse(200, {}, "Password Changed Successfully"));
 });
 
 const getCurrentUser = asyncHandler(async (req, res) => {
+  // Step 1: Return the authenticated user supplied by JWT middleware.
   return res
     .status(200)
     .json(new ApiResponse(200, req.user, "Current user fetched successfully"));
 });
 
 const updateAccountDetails = asyncHandler(async (req, res) => {
-  // step 1
+  // Step 1: Read the requested account fields and require at least one value.
   const { fullName, email } = req.body;
   if (!(fullName || email)) {
     throw new ApiError(400, "Fullname or Email are not exist");
   }
 
-  // step 2
+  // Step 2: Update the authenticated user's account fields and exclude the password from the returned document.
   const user = await User.findByIdAndUpdate(
     req?.user._id,
     {
@@ -264,27 +284,31 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
     { new: true }
   ).select("-password");
 
-  // step 3
+  // Step 3: Return 200 OK with the updated user.
   return res
     .status(200)
     .json(new ApiResponse(200, user, "Account details Updated Successfully"));
 });
 
 const updateUserAvatar = asyncHandler(async (req, res) => {
+  // Step 1: Get the uploaded avatar path from Multer and require the file.
   const avatarLocalPath = req.file?.path;
 
   if (!avatarLocalPath) {
     throw new ApiError(400, "Avatar Not Found");
   }
 
+  // Step 2: Upload the replacement avatar to Cloudinary and require its URL.
   const avatar = await uploadOnCloudinary(avatarLocalPath);
 
   if (!avatar?.url) {
     throw new ApiError(400, "Error while uploading on Avatar");
   }
 
+  // Step 3: Retrieve the current user to keep the old avatar URL.
   const userId = await User.findById(req.user?._id);
 
+  // Step 4: Save the new avatar URL and retrieve the updated user without the password.
   const user = await User.findByIdAndUpdate(
     req.user?._id,
     {
@@ -295,25 +319,30 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     }
   ).select("-password");
 
+  // Step 5: Delete the previous avatar from Cloudinary after the database update.
   await deleteOnCloudinary(userId.avatar, "image");
 
+  // Step 6: Return 200 OK with the updated user.
   return res
     .status(200)
     .json(new ApiResponse(200, user, "Avatar Updated successfully"));
 });
 
 const updateUserCoverImage = asyncHandler(async (req, res) => {
+  // Step 1: Get the uploaded cover image path and require the file.
   const coverImageLocalPath = req.file?.path;
   if (!coverImageLocalPath) {
     throw new ApiError(400, "coverImage Not Found");
   }
 
+  // Step 2: Upload the cover image to Cloudinary and check that a URL was returned.
   const coverImage = await uploadOnCloudinary(coverImageLocalPath);
 
   if (!coverImage?.url) {
     throw new ApiError(400, "Error while uploading on coverImage");
   }
 
+  // Step 3: Update the authenticated user's cover image URL.
   const user = await User.findByIdAndUpdate(
     req?.user._id,
     {
@@ -324,18 +353,21 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     }
   ).select("-password");
 
+  // Step 4: Return 200 OK with the updated user.
   return res
     .status(200)
     .json(new ApiResponse(200, user, "coverImage Updated successfully"));
 });
 
 const getUserChannelProfile = asyncHandler(async (req, res) => {
+  // Step 1: Read and validate the channel username.
   const { username } = req.params;
 
   if (!username?.trim()) {
     throw new ApiError(400, "Username is missing");
   }
 
+  // Step 2: Aggregate the matching user and look up subscribers and subscribed channels.
   const channel = await User.aggregate([
     {
       $match: {
@@ -389,10 +421,12 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
     },
   ]);
 
+  // Step 3: Check whether the aggregation returned a channel.
   if (!channel?.length) {
     throw new ApiError(400, "Channel does not Exist!");
   }
 
+  // Step 4: Return the channel profile and subscription information with 200 OK.
   return res
     .status(200)
     .json(new ApiResponse(200, channel[0], "Channel fetched Successfully"));
@@ -453,6 +487,7 @@ const getUserChannelProfileWithoutLookup = asyncHandler(async (req, res) => {
 */
 
 const getWatchHistory = asyncHandler(async (req, res) => {
+  // Step 1: Aggregate the authenticated user's document and populate the watch-history videos.
   const user = await User.aggregate([
     {
       $match: {
@@ -496,6 +531,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     },
   ]);
 
+  // Step 2: Return the populated watch history with 200 OK.
   return res
     .status(200)
     .json(
@@ -509,14 +545,17 @@ const getWatchHistory = asyncHandler(async (req, res) => {
 
 const generateAccessAndRefreshToken = async (userId) => {
   try {
+    // Step 1: Find the user and generate the access and refresh tokens.
     const user = await User.findById(userId);
     const accessToken = user.generateAccessToken();
     const refreshToken = user.generateRefreshToken();
 
     // Save it in  DB here!
+    // Step 2: Store the refresh token and save the user document.
     user.refreshToken = refreshToken;
     await user.save({ validateBeforeSave: false });
 
+    // Step 3: Return both generated tokens; map generation failures to an API error.
     return { accessToken, refreshToken };
   } catch (error) {
     throw new ApiError(

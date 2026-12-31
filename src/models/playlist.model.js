@@ -4,8 +4,7 @@ const playlistSchema = new Schema({
     name: {
         type: String,
         trim: true,
-        required: true,
-        unique: true,
+        required: true
     },
     description: {
         type: String,
@@ -23,4 +22,6 @@ const playlistSchema = new Schema({
     }
 }, { timestamps: true })
 
-export const Playlist = mongoose.Model("Playlist", playlistSchema)
+playlistSchema.index({owner: 1, name: 1}, {unique: true});
+
+export const Playlist = mongoose.model("Playlist", playlistSchema)
